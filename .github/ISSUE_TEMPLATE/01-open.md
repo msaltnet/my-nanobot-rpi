@@ -21,4 +21,6 @@ assignees: ""
 ## Workflow
 
 초기 단계: **Open**. 상태 라벨은 `Open` 하나만 사용합니다.
-이 Issue는 조사·Planning 입력이며, 설계의 Human 승인 전에는 구현하지 않습니다.
+접수·조사·설계 작성·Human 승인 대기는 모두 Open에서 진행합니다.
+설계 완료와 Human 승인 근거가 확인되면 바로 Ready for Implementation으로 전환합니다.
+설계의 Human 승인 전에는 구현하지 않습니다.

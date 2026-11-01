@@ -1,4 +1,8 @@
-# R0 공통 배포·검증 준비 — Planning 초안
+# R0 공통 배포·검증 준비 — 설계 초안
+
+이 문서는 2026-10-05 준비·승인 기록이다. 2026-10-09부터 현재 Issue 상태는 Open / Ready for Implementation 두 가지이며,
+조사·설계 작성·Human 승인 대기는 Open에서 진행한다. 아래 과거 라벨 설정 기록은 당시 사실을 보존한다.
+현재 규칙은 [개발 워크플로우](agentic-workflow.md)를 따른다.
 
 작성일: 2026-10-05. 상태: **문서 범위 Human 설계 승인 기록 / 상태 라벨 Ready for Implementation**.
 계약 본문: [R0 Issue #2](https://github.com/msaltnet/my-nanobot-rpi/issues/2).
@@ -45,7 +49,7 @@ RPi/OCI의 실제 검증 환경과 미검증 환경을 구분할 기록 형식�
 
 제품 기능·DB 스키마·배포 스크립트 동작 변경, Dream 개선, 새 설정 인터페이스,
 자동 배포·예약 Agent·자동 Merge·branch protection은 포함하지 않는다.
-Projects 보드는 사용하지 않고 세 Issue 상태 라벨로 관리한다. 서버 접근과 운영 변경은 별도 지정·승인 후 수행한다.
+Projects 보드는 사용하지 않고 Open / Ready for Implementation 두 Issue 상태 라벨로 관리한다. 서버 접근과 운영 변경은 별도 지정·승인 후 수행한다.
 
 ## Design
 
@@ -148,7 +152,7 @@ Telegram/API smoke 범위, 실제 데이터 복원 허용 여부를 포함한다
 ## Issue 상태 관리
 
 - Human의 “project 보드 없이 진행하자” 지시를 Issue #2에 기록했다.
-- Open / Planning / Ready for Implementation 라벨 중 정확히 하나를 사용한다.
+- 현재는 Open / Ready for Implementation 라벨 중 정확히 하나를 사용한다. 아래 세 라벨 설정은 2026-10-05 당시 기록이다.
 - 세 라벨을 실제 생성하고 Issue #2에 Planning을 적용했다. Ready 조회는 정상이며 결과가 비어 있었다.
 - 라벨 누락·복수 상태·승인 불일치이면 제품 구현을 시작하지 않는다.
 - Ready 전환은 사용자의 “승인할께” 명시 승인 후 완료했다.

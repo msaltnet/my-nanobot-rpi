@@ -4,31 +4,31 @@ Human이 의도와 품질 기준을 책임지고, Agent가 조사·구현·테�
 Issue는 장기 컨텍스트이자 승인된 설계 계약이고, PR은 그 계약의 구현·검수 기록이다.
 제품 판단 기준은 [프로젝트 방향](../project-direction.md), 에이전트 규칙은 [AGENTS.md](../../AGENTS.md)를 따른다.
 
-사용자가 제공한 두 운영안을 통합한다. 첫 운영안의 **Issue 세 상태와 PR 검수**를 유지하고,
-추가 운영안의 **배포 → Dogfooding → 최종 수용 → Merge** 순서를 적용한다.
+사용자가 제공한 운영안을 바탕으로 **Issue 두 상태와 PR 검수**를 사용하고,
+**배포 → Dogfooding → 최종 수용 → Merge** 순서를 적용한다.
 이 문서는 운영 절차이며 백그라운드 에이전트나 자동 배포를 실행하는 프로그램은 아니다.
 
 ## 상태와 책임
 
 | Issue 상태 라벨 | 의미 | Agent가 할 수 있는 작업 |
 |-----------------|------|-------------------------|
-| Open | 아이디어·문제 발견 | 기록·초기 조사 |
-| Planning | 요구사항·설계 구체화, Human 승인 대기 | 조사·계획·설계 수정 |
+| Open | 접수·조사·설계 작성·Human 승인 대기 | 기록·조사·계획·설계 수정 |
 | Ready for Implementation | Issue 본문 설계에 대한 Human 승인 완료 | 구현·테스트·리뷰·승인 범위의 배포 준비 |
 
 GitHub Issue의 open/closed, PR의 open/merged와 별개다. 구현·PR 검토·실사용 중 Issue는 open이며
 상태 라벨은 Ready for Implementation으로 유지한다. In Progress, In Review, Done은 추가하지 않는다.
 작업 진행은 Issue 담당자·연결 PR·검증 기록으로 확인하고, 완료는 Issue closed와 PR merged로 확인한다.
-Projects 보드는 사용하지 않는다. Issue 상태 라벨은 위 세 값 중 정확히 하나여야 한다.
+Projects 보드는 사용하지 않는다. Issue 상태 라벨은 위 두 값 중 정확히 하나여야 한다.
 다른 용도의 bug/documentation 등 라벨은 함께 사용할 수 있다.
 상태 라벨이 없거나 여러 개이거나 승인 근거와 불일치하면 구현을 시작하지 않는다.
+설계 작성과 검토는 Open에서 진행한다. 설계가 완성되고 해당 설계에 대한 Human 승인이
+확인되면 바로 Ready for Implementation으로 전환한다. 설계 완료만으로 Ready가 되지는 않는다.
 
 ```mermaid
 flowchart TD
-    Idea["Human / Agent · 문제 발견"] --> Open["Issue: Open"]
-    Open --> Planning["Planning · 조사와 설계를 Issue 본문에 반영"]
-    Planning --> DesignReview{"Human 설계 검토"}
-    DesignReview -->|수정| Planning
+    Idea["Human / Agent · 문제 발견"] --> Open["Issue: Open · 조사와 설계를 Issue 본문에 반영"]
+    Open --> DesignReview{"Human 설계 검토 · Open 유지"}
+    DesignReview -->|수정| Open
     DesignReview -->|승인| Ready["Ready for Implementation"]
     Ready --> Implementation["Implementer · 구현"]
     Implementation --> Testing["Tester · 독립 검증"]
@@ -40,7 +40,7 @@ flowchart TD
     Deploy --> Dogfooding["Human · 실사용과 PR 검토"]
     Dogfooding --> Acceptance{"Human 최종 수용"}
     Acceptance -->|구현 수정| Ready
-    Acceptance -->|설계 변경| Planning
+    Acceptance -->|설계 변경| Open
     Acceptance -->|승인| Merge["Merge · Issue Close · 운영 버전 확인"]
     Merge --> Retro["회고 · 다음 Open Issue · AX Notes 소재"]
     Retro --> Open
@@ -51,8 +51,8 @@ flowchart TD
 | 단계 | 누가 하는가 | 무엇을 하는가 | 산출물 | 다음 단계 진입 조건 |
 |------|-------------|---------------|--------|---------------------|
 | 1. Issue 생성 | Human / Agent | 문제·의도·사용자 경험 기록 | Open Issue | 해결할 문제가 기록됨 |
-| 2. Planning | Planner + Human 방향 제시 | 코드 조사, UX·설계·범위·구현 순서·AC·테스트·배포 계획 | 설계가 포함된 Issue 본문 | 미결정 질문 없이 구현 가능 |
-| 3. 설계 검토 | Human | 의도·복잡성·범위·비용·운영성 검토 | 승인 근거 + Ready Issue | 해당 설계 버전 승인 확인 |
+| 2. 설계 작성 (Open 유지) | Planner + Human 방향 제시 | 코드 조사, UX·설계·범위·구현 순서·AC·테스트·배포 계획 | 설계가 포함된 Open Issue 본문 | 미결정 질문 없이 Human 검토 가능 |
+| 3. 설계 검토 (승인 후 Ready 전환) | Human | 의도·복잡성·범위·비용·운영성 검토 | 승인 근거 + Ready Issue | 해당 설계 버전 승인 확인 |
 | 4. 구현 | Implementer | 승인 범위 코드·마이그레이션·테스트·문서 | 후보 코드·Unit Tests | AC가 코드에 반영됨 |
 | 5. Testing | Tester | AC·오류·경계·회귀·실제 명령 흐름 독립 확인 | Test Report | 현재 SHA의 Tests PASS |
 | 6. Agent Review | Reviewer | 설계 일치·보안·오류 처리·자원·복잡성·유지보수 검토 | Review Report | 현재 SHA PASS, Critical/Major 0 |
@@ -65,8 +65,8 @@ flowchart TD
 ## Issue를 계약으로 만드는 방법
 
 처음에는 [Open 템플릿](../../.github/ISSUE_TEMPLATE/01-open.md)으로 짧게 기록한다.
-Planner는 기존 Issue 본문을 [Planning 템플릿](../../.github/ISSUE_TEMPLATE/02-planning.md) 구조로 갱신한다.
-새 Planning Issue를 만들었다면 중복 Issue와의 관계를 명확히 한다.
+Planner는 Open 상태를 유지하며 기존 Issue 본문을 [구현 설계 템플릿](../../.github/ISSUE_TEMPLATE/02-planning.md) 구조로 갱신한다.
+설계 템플릿으로 새 Issue를 만들어도 상태는 Open이며, 중복 Issue와의 관계를 명확히 한다.
 
 Ready 전 확인 항목:
 
@@ -131,7 +131,7 @@ Human은 유용성·불편·알림 피로·오류·계속 사용할지와 수용
 ## Human Review 수정과 완료
 
 - **구현 문제**: Ready 유지, 기존 PR에서 수정 → Testing → Agent Review → 필요 시 후보 재배포·실사용 → Human Review.
-- **설계 문제**: Planning으로 이동, Issue 설계·AC 수정 → Human 재승인 → Ready. Agent가 새 설계를 임의 구현하지 않는다.
+- **설계 문제**: Open으로 이동, Issue 설계·AC 수정 → Human 재승인 → Ready. Agent가 새 설계를 임의 구현하지 않는다.
 - **승인**: Human PR 검토·실사용 수용·명시적 Merge 승인 확인. 승인 SHA 이후 변경이 있으면 다시 검토한다.
 - **Merge**: PR의 `Closes #<number>`로 Issue 종료를 연결하고 실제 종료를 확인한다. Done 라벨을 만들지 않고 마지막 상태 라벨을 유지한다.
 - **운영 확인**: squash/rebase에 따른 새 SHA와 후보 코드의 일치를 확인하고, 승인 범위에 맞게 최종 main 배포·smoke 결과를 남긴다.
@@ -144,7 +144,7 @@ GitHub 기능 차원의 강제를 원하면 별도 검토자 계정과 저장소
 ## 시작하기와 설정 범위
 
 [역할별 프롬프트](agent-prompts.md)를 복사해 Issue 번호와 SHA를 지정하면 단계별로 작업을 시작할 수 있다.
-[Issue 상태 관리](github-issue-workflow-setup.md)에 따라 세 상태 라벨을 만들고 Ready Issue를 조회한다.
+[Issue 상태 관리](github-issue-workflow-setup.md)에 따라 두 상태 라벨을 설정하고 Ready Issue를 조회한다.
 템플릿은 기본 브랜치에 반영한 뒤 GitHub에서 사용된다. 문서·AGENTS는 운영 규칙이며 GitHub 서버 측 강제 장치는 아니다.
 이번 준비에 예약 Agent 실행, 자동 Merge, 자동 운영 배포는 포함하지 않는다.
 

@@ -1,8 +1,8 @@
 ---
-name: "구현 설계 · Planning"
+name: "구현 설계 · 승인 요청"
 about: "Planner가 Issue 본문을 설계 계약으로 정리합니다. 생성 자체는 승인이 아닙니다."
 title: ""
-labels: "Planning"
+labels: "Open"
 assignees: ""
 ---
 
@@ -74,8 +74,10 @@ assignees: ""
 
 ## Design Review
 
-단계: **Planning**. 상태 라벨은 `Planning` 하나만 사용합니다.
-기존 Issue를 갱신했다면 이전 상태 라벨을 제거합니다. 미결정 제품·설계 질문이 없어지면 Human에게 검토를 요청합니다.
+승인 전 상태: **Open**. 상태 라벨은 `Open` 하나만 사용합니다.
+설계 작성·완료·Human 승인 대기 중에는 Open을 유지합니다.
+Ready 상태의 설계를 변경한다면 Ready 라벨을 제거하고 Open으로 돌아갑니다.
+미결정 제품·설계 질문이 없어지면 Human에게 검토를 요청합니다.
 
 - 승인한 Human:
 - 승인 근거 (Issue 댓글 또는 직접 승인 기록):

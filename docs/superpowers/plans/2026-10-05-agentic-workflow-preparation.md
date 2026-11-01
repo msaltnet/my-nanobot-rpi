@@ -3,6 +3,8 @@
 이 문서는 최초 준비 당시의 실행 기록이다. 이후 Human의 보드 없는 진행 지시로 상태 기준이
 Issue 라벨로 변경됐다. 현재 규칙은 [개발 워크플로우](../../development/agentic-workflow.md)와
 [Issue 상태 관리](../../development/github-issue-workflow-setup.md)를 따른다.
+2026-10-09 Human 요청으로 현재 상태는 Open / Ready for Implementation 두 가지로 단순화했다.
+아래 세 상태와 템플릿 파일명은 최초 준비 당시의 기록이며 현재 운영 지시가 아니다.
 
 > **For agentic workers:** Use executing-plans to execute the checklist in order. This preparation records the user's supplied operating design; it does not authorize product implementation or cloud deployment.
 

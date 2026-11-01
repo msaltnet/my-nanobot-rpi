@@ -7,10 +7,11 @@
 ## Planner
 
 ```text
-Issue #123을 Planning해줘. AGENTS.md와 docs/project-direction.md를 읽고 현재 코드를 조사해.
+Issue #123의 설계를 작성해줘. AGENTS.md와 docs/project-direction.md를 읽고 현재 코드를 조사해.
 기존 구현과 미래 제안을 구분하고 UX, 요구사항, Non-goals, 설계, 변경 파일·순서,
 AC, 테스트, 관찰성, 배포·롤백·Dogfooding 계획을 Issue 본문에 반영해줘.
-이 요청은 해당 Issue 본문 갱신과 기존 상태 라벨을 제거한 Planning 라벨 설정을 포함해.
+이 요청은 해당 Issue 본문 갱신을 포함해. 상태는 Open으로 유지하고,
+설계 변경을 위해 Ready에서 돌아오는 경우 기존 상태 라벨을 제거하고 Open을 적용해.
 제품·비용·설계 판단이 필요하면 핵심 질문만 하고 독립 조사는 계속해.
 본문을 Human 검토 가능한 상태로 준비하고 승인 전에 구현하거나 Ready로 바꾸지 마.
 ```
@@ -30,7 +31,7 @@ Tester와 Reviewer는 각각 별도 컨텍스트의 subagent로 검증해줘.
 ```text
 Issue #123을 구현해줘. Issue 본문, Human 승인 근거, 상태 라벨을 먼저 확인해.
 상태 라벨이 정확히 하나이며 Ready for Implementation인지 확인해.
-라벨 누락·복수 상태·승인 불일치면 구현하지 말고 조사·Planning까지만 진행해.
+라벨 누락·복수 상태·승인 불일치면 구현하지 말고 조사·설계 작성까지만 진행해.
 열린 PR·기존 브랜치를 확인하고 승인 범위의 코드·테스트·문서를 변경해.
 Tester와 Reviewer를 별도 컨텍스트의 subagent로 실행해 AC와 diff를 독립 확인해줘.
 FAIL이면 구현·테스트·리뷰를 반복하고 현재 SHA에서 모두 PASS일 때 PR을 만들어줘.
@@ -74,7 +75,7 @@ PR #123의 후보 <SHA>를 내가 지정한 RPi 또는 OCI 대상과 Issue에 �
 
 ```text
 PR #123의 Human 피드백을 반영해줘. 구현 문제는 기존 Issue를 Ready로 유지하고
-기존 PR에서 수정·독립 테스트·리뷰를 반복해. 설계 변경이면 Planning으로 돌리고
+기존 PR에서 수정·독립 테스트·리뷰를 반복해. 설계 변경이면 Open으로 돌리고
 수정 설계를 Issue에 반영한 뒤 내 승인을 기다려.
 승인된 배포 범위를 넘는 재배포와 Merge는 별도로 확인해.
 ```

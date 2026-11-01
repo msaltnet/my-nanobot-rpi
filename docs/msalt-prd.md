@@ -147,9 +147,9 @@ Human이 유용성과 알림 부담을 수용한다. 정확도 목표·한도·�
 운영 준비 → 기존 기능 안정화 → Watch 관리 → Watch 알림 → 생활 Review → 통합 Review → 실사용 개선.
 단계별 할 일·Issue 후보·완료 조건은 [구현 로드맵](implementation-roadmap.md)을 따른다.
 
-Issue는 Open/Planning/Ready for Implementation으로 관리하고 Human 설계 승인 후 구현한다.
+Issue는 Open/Ready for Implementation 두 상태로 관리한다. 조사·설계 작성·Human 승인 대기는 Open에서 진행하고, 설계 완료와 Human 승인 확인 후 Ready로 전환해 구현한다.
 독립 테스트·리뷰 PASS 후 PR을 생성하며 승인된 후보 배포·실사용·Human PR 검토와 최종 수용 후 Merge한다.
-구현 문제는 Ready에서 수정하고 설계 변경은 Planning으로 돌아간다. 일반 설치 사용자에게 개발 보드 참여를 요구하지 않는다.
+구현 문제는 Ready에서 수정하고 설계 변경은 Open으로 돌아간다. 일반 설치 사용자에게 개발 보드 참여를 요구하지 않는다.
 
 ## 9. 제품·설계 결정
 

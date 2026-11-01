@@ -237,7 +237,8 @@ RPi/OCI 설치와 서비스 설정은 [배포 가이드](docs/msalt-rpi-deploy.m
 경제 뉴스와 생활 기록을 바탕으로, 중요한 변화를 먼저 알려주고 누적 기록을 돌아보도록 돕는 개인 비서로 발전시킨다.
 관심 조건 기반 Watch와 주기적 Review는 확장 후보이며, 현재 기능과 구분해 [프로젝트 방향](docs/project-direction.md)에 정리했다.
 
-개발은 `Open → Planning → Ready for Implementation` 세 Issue 상태로 관리한다.
+개발은 `Open → Ready for Implementation` 두 Issue 상태로 관리한다.
+접수·조사·설계 작성·승인 대기는 Open에서 진행하고, 설계 완료와 Human 승인 확인 후 Ready로 전환한다.
 Human이 Issue 설계를 승인하면 Agent가 구현·독립 테스트·리뷰를 수행하고 PR을 만든다.
 후보 배포와 Human 실사용·PR 검토를 거쳐 최종 수용 후 Merge한다.
 
