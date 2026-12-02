@@ -38,12 +38,16 @@ def delivery_boundary(monkeypatch):
     """Build only the retry boundary; never initialize channel plugins."""
     manager = object.__new__(ChannelManager)
     manager.config = SimpleNamespace(channels=SimpleNamespace(send_max_retries=3))
+    # Each send attempt holds the shared outbound slot, normally created by __init__.
+    manager._outbound_sends = asyncio.Semaphore(1)
     channel = SimpleNamespace(send=AsyncMock(), should_retry_send_error=Mock(return_value=True))
     message = OutboundMessage(
         channel="telegram", chat_id="synthetic-offline-recipient", content="Synthetic briefing"
     )
     sleep = AsyncMock()
     monkeypatch.setattr("nanobot.channels.manager.asyncio.sleep", sleep)
+    # Retry delays are jittered in [base/2, base]; pin the upper bound to assert the base schedule.
+    monkeypatch.setattr("nanobot.channels.manager.random.uniform", lambda low, high: high)
     return manager, channel, message, sleep
 
 

@@ -17,7 +17,12 @@ def configured(api_type="responses"):
     return Config.model_validate(
         {
             "agents": {"defaults": {"model": "gpt-5.6-luna", "provider": "openai"}},
-            "providers": {"openai": {"apiKey": "fixture-only", "apiType": api_type}},
+            "providers": {
+                "openai": {
+                    "apiKey": "fixture-only",
+                    **({} if api_type == "auto" else {"api": {"supportedApis": [api_type]}}),
+                }
+            },
         }
     )
 
@@ -203,14 +208,14 @@ def test_request_json_format_has_json_instruction():
 def test_nondefault_request_controls_are_explicit_configuration_error():
     module = importlib.import_module("msalt.watch.evaluation")
     config = configured()
-    for field, value in [
-        ("extra_body", {"tools": [{"type": "web_search"}]}),
-        ("extra_query", {"api-version": "fixture"}),
-        ("proxy", "http://fixture.invalid"),
+    for field, value, default in [
+        ("extra_body", {"tools": [{"type": "web_search"}]}, None),
+        ("extra_query", {"api-version": "fixture"}, None),
+        ("use_proxy", True, False),
     ]:
         setattr(config.providers.openai, field, value)
         with pytest.raises(module.ConfigurationError):
             module.ConfiguredModelAdapter(
                 config, client_factory=lambda **kw: pytest.fail("unexpected HTTP client")
             )({})
-        setattr(config.providers.openai, field, None)
+        setattr(config.providers.openai, field, default)

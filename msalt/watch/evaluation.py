@@ -39,32 +39,29 @@ class ConfiguredModelAdapter:
 
     async def _request(self, snapshot):
         from nanobot.config.loader import load_config
+        from nanobot.providers.routing import resolve_automatic_model_api, resolve_provider_route
         from openai import AsyncOpenAI
 
         try:
             config = self.config if self.config is not None else load_config()
             preset = config.resolve_preset()
-            model = preset.model
-            provider = config.get_provider(model, preset=preset)
-            provider_name = config.get_provider_name(model, preset=preset)
+            route = resolve_provider_route(config, preset=preset)
+            model = route.model
+            provider = route.provider_config
             base_url = config.get_api_base(model, preset=preset)
+            if route.model_api is not None:
+                # A declared api object is honored exactly; nanobot never falls back across it.
+                api_type = route.model_api.preferred_api
+            else:
+                _, api_type = resolve_automatic_model_api(config, preset=preset)
         except Exception:
             raise ConfigurationError("Unsupported Watch model configuration") from None
-        if provider_name != "openai" or provider is None or not provider.api_key:
+        if route.provider_name != "openai" or provider is None or not provider.api_key:
             raise ConfigurationError("Unsupported Watch model configuration")
-        if provider.extra_body or provider.extra_query or provider.proxy:
+        if provider.extra_body or provider.extra_query or provider.use_proxy:
             raise ConfigurationError("Unsupported Watch request configuration")
-        api_type = provider.api_type
-        if api_type not in ("responses", "chat_completions", "auto"):
+        if api_type not in ("responses", "chat_completions"):
             raise ConfigurationError("Unsupported Watch model API")
-        if api_type == "auto":
-            from urllib.parse import urlparse
-
-            direct = not base_url or urlparse(base_url).hostname == "api.openai.com"
-            wants = any(part in model.lower() for part in ("gpt-5", "o1", "o3", "o4")) or (
-                preset.reasoning_effort and preset.reasoning_effort.lower() != "none"
-            )
-            api_type = "responses" if direct and wants else "chat_completions"
         client = (self.client_factory or AsyncOpenAI)(
             api_key=provider.api_key,
             base_url=base_url,

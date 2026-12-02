@@ -17,7 +17,9 @@
   "providers": {
     "openai": {
       "apiKey": "${OPENAI_API_KEY}",
-      "apiType": "responses"
+      "api": {
+        "supportedApis": ["responses"]
+      }
     }
   },
   "channels": {
