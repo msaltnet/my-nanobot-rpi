@@ -17,7 +17,7 @@ from msalt.news.briefing import (
     _briefing_since_utc,
 )
 from msalt.news.collector import NewsCollector
-from msalt.news.delivery import RUN_SECONDS, DeliveryLedger
+from msalt.news.delivery import RUN_SECONDS, DeliveryLedger, DeliveryQuotaExceeded
 from msalt.news.sender import DeliverySender
 from msalt.storage import Storage
 
@@ -63,9 +63,10 @@ def _generation_child(kwargs):
     logging.disable(logging.CRITICAL)
     try:
         generate_snapshot(**kwargs)
-    except BaseException:
+    except BaseException as exc:
         try:
-            DeliveryLedger(kwargs["db_path"]).fail_generation(kwargs["ident"], kwargs["owner"])
+            reason = exc.reason if isinstance(exc, DeliveryQuotaExceeded) else "generation_failed"
+            DeliveryLedger(kwargs["db_path"]).fail_generation(kwargs["ident"], kwargs["owner"], reason)
         except Exception:
             pass  # Original durable generating claim recovers after lease expiry.
 
@@ -117,22 +118,35 @@ class NewsDeliveryCoordinator:
             )
         ident = row["delivery_id"]
         if not owned:
-            return {"status": row["state"], "delivery_id": ident}
+            return self._status(row)
         try:
             await self.generation(
                 db_path=self.db_path, ident=ident, owner=row["owner"], slot=slot, deadline=deadline
             )
             detail = self.ledger.show(ident)
             if detail["state"] not in ("prepared", "empty"):
-                return {"status": detail["state"], "delivery_id": ident}
-            state = await DeliverySender(self.ledger, post=self.post).send(ident, deadline=deadline)
-            return {"status": state, "delivery_id": ident}
+                return self._status(detail)
+            await DeliverySender(self.ledger, post=self.post).send(ident, deadline=deadline)
+            return self._status(self.ledger.show(ident))
         except asyncio.CancelledError:
             self._fail_generation(ident, row["owner"])
             raise
         except Exception:
             self._fail_generation(ident, row["owner"])
             return {"status": "unavailable", "delivery_id": ident}
+
+    @staticmethod
+    def _status(row):
+        state = row["state"]
+        reason = row["error"] or ""
+        if state in ("failed", "unknown") and reason.startswith("quota_exhausted:"):
+            return {
+                "status": "quota_exhausted",
+                "delivery_id": row["delivery_id"],
+                "state": state,
+                "budget": reason.partition(":")[2],
+            }
+        return {"status": state, "delivery_id": row["delivery_id"]}
 
     def _fail_generation(self, ident, owner):
         try:

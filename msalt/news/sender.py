@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from msalt.news.delivery import RUN_SECONDS
+from msalt.news.delivery import RUN_SECONDS, DeliveryQuotaExceeded
 
 
 class ProvenNoSendError(Exception):
@@ -188,6 +188,9 @@ class DeliverySender:
         except asyncio.CancelledError:
             self._uncertain(ident, owner, "send_cancelled")
             raise
+        except DeliveryQuotaExceeded as exc:
+            self.ledger.finish_failure(ident, owner, exc.reason)
+            return self.ledger.show(ident)["state"]
         except Exception:
             # ACK persistence/final commit failures must never restart sending.
             self.ledger.finish_failure(ident, owner, "storage_or_claim_failure", unknown=attempted)

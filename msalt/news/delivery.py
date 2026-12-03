@@ -21,6 +21,23 @@ LIMITS = {
 }
 LEASE_SECONDS = 600
 RUN_SECONDS = 300
+BUDGET_WINDOW_SECONDS = 7 * 24 * 60 * 60
+BUDGET_OUTCOMES = {
+    "generations": ("generation_claim", "manual_regeneration"),
+    "deliveries": ("generation_claim",),
+    "summaries": ("summary_claim",),
+    "manual_retries": ("manual_retry",),
+}
+
+
+class DeliveryQuotaExceeded(ValueError):
+    def __init__(self, name):
+        super().__init__(f"{name} quota exhausted")
+        self.name = name
+
+    @property
+    def reason(self):
+        return f"quota_exhausted:{self.name}"
 
 
 def digest(text):
@@ -103,15 +120,47 @@ class DeliveryLedger:
         finally:
             conn.close()
 
-    @staticmethod
-    def _budget(conn, name, count=1):
-        conn.execute("INSERT OR IGNORE INTO news_delivery_budget VALUES (?,0)", (name,))
-        cur = conn.execute(
-            "UPDATE news_delivery_budget SET used=used+? WHERE name=? AND used+?<=?",
-            (count, name, count, LIMITS[name]),
+    def _budget(self, conn, name, count=1):
+        cutoff = self.clock() - BUDGET_WINDOW_SECONDS
+        if name == "parts":
+            # Legacy payloads have no prepare timestamp. Their generation deadline
+            # is an upper bound on preparation, so they cannot expire too early.
+            used = conn.execute(
+                """
+                SELECT COUNT(*) FROM news_delivery_parts p
+                JOIN news_deliveries d ON d.delivery_id=p.delivery_id
+                LEFT JOIN (
+                    SELECT delivery_id, MAX(created_at) AS prepared_at
+                    FROM news_delivery_attempts
+                    WHERE outcome='parts_prepared'
+                    GROUP BY delivery_id
+                ) AS a ON a.delivery_id=d.delivery_id
+                WHERE COALESCE(a.prepared_at, d.generation_started + ?)>?
+                """,
+                (RUN_SECONDS, cutoff),
+            ).fetchone()[0]
+        elif name == "posts":
+            # A part attempt keeps its creation timestamp when ACK/rejection updates it.
+            used = conn.execute(
+                "SELECT COUNT(*) FROM news_delivery_attempts WHERE part_no IS NOT NULL AND created_at>?",
+                (cutoff,),
+            ).fetchone()[0]
+        else:
+            outcomes = BUDGET_OUTCOMES[name]
+            placeholders = ",".join("?" for _ in outcomes)
+            used = conn.execute(
+                f"SELECT COUNT(*) FROM news_delivery_attempts WHERE created_at>? AND outcome IN ({placeholders})",
+                (cutoff, *outcomes),
+            ).fetchone()[0]
+        if used + count > LIMITS[name]:
+            raise DeliveryQuotaExceeded(name)
+
+        # The admission events are written by the caller inside this same transaction.
+        # Keep the legacy total for diagnostics and backward-compatible rollback.
+        conn.execute(
+            "INSERT INTO news_delivery_budget VALUES (?,?) ON CONFLICT(name) DO UPDATE SET used=used+excluded.used",
+            (name, count),
         )
-        if cur.rowcount != 1:
-            raise ValueError(f"{name} quota exhausted")
 
     def list(self):
         if not Path(self.db_path).exists():
@@ -265,6 +314,7 @@ class DeliveryLedger:
                 (json.dumps(urls), digest(json.dumps([payload, urls])), ident),
             )
             self._budget(c, "parts", len(parts))
+            self._audit(c, ident, None, owner, "parts_prepared")
             c.execute(
                 "UPDATE news_deliveries SET is_empty=? WHERE delivery_id=?", (int(empty), ident)
             )
