@@ -449,19 +449,32 @@ async def test_final_transaction_trigger_failure_then_manual_finalize_no_repost(
 
 
 @pytest.mark.asyncio
-async def test_post_quota_exhaustion_is_known_no_send(storage):
+async def test_post_quota_exhaustion_is_known_no_send(storage, monkeypatch):
+    from msalt.news.coordinator import NewsDeliveryCoordinator
+    from msalt.news.delivery import LIMITS
     from msalt.news.sender import DeliverySender
 
-    ledger_instance, row = prepare(storage)
-    with sqlite3.connect(storage.db_path) as c:
-        c.execute("INSERT INTO news_delivery_budget VALUES ('posts',300)")
+    monkeypatch.setitem(LIMITS, "posts", 1)
+    ledger_instance, previous = prepare(storage)
     calls = []
 
     async def post(payload):
         calls.append(payload)
+        return 200, {"ok": True, "result": {"message_id": 5}}
 
-    assert await DeliverySender(ledger_instance, post=post).send(row["delivery_id"]) == "failed"
-    assert calls == []
+    sender = DeliverySender(ledger_instance, post=post)
+    assert await sender.send(previous["delivery_id"]) == "sent"
+    _, row = prepare(storage, "evening", urls=("https://example.test/next",))
+    assert await sender.send(row["delivery_id"]) == "failed"
+    assert len(calls) == 1
+    ident = row["delivery_id"]
+    assert NewsDeliveryCoordinator._status(ledger_instance.show(ident)) == {
+        "status": "quota_exhausted", "state": "failed", "budget": "posts", "delivery_id": ident
+    }
+    ledger_instance.resolve(ident, received=False, abandon=True)
+    assert NewsDeliveryCoordinator._status(ledger_instance.show(ident)) == {
+        "status": "abandoned", "delivery_id": ident
+    }
 
 
 def test_long_plain_line_split_without_breaking_url():

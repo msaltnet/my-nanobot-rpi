@@ -9,7 +9,7 @@ from pathlib import Path
 
 from msalt.config import MsaltConfig
 from msalt.news.coordinator import NewsDeliveryCoordinator
-from msalt.news.delivery import DeliveryLedger
+from msalt.news.delivery import DeliveryLedger, DeliveryQuotaExceeded
 from msalt.news.reply_tool import authorized_target
 from msalt.news.sender import BotAPI, DeliverySender
 
@@ -92,6 +92,9 @@ def run_command(argv):
             result = public_status(ledger.show(args.delivery_id))
         print(json.dumps(result, ensure_ascii=False))
         return 0
+    except DeliveryQuotaExceeded as exc:
+        print(json.dumps({"status": "quota_exhausted", "budget": exc.name}))
+        return 1
     except ValueError as exc:
         # Only locally-defined policy errors are exposed; transport exceptions are not.
         safe = (
