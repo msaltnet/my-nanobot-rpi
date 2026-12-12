@@ -410,7 +410,7 @@ unknown/failed/포기/사람이 수신 확인한 기사의 예약은 자동으�
 상한/취소 때 terminate와 bounded join(최대 2초), 필요시 kill과 bounded join(최대 2초)으로
 회수한다. 이 짧은 정리 시간에는 새 외부 작업을 시작하지 않는다. 이미 외부 서비스에 도착한
 요청의 처리·과금까지 취소되었다는 뜻은 아니다. generation/send owner는 저장 전후 fencing을 거친다.
-요약 OpenAI는 max_retries=0, 요청 timeout은 최대 10초와 남은 시간 중 작은 값이다.
+요약 OpenAI는 max_retries=0, 요청 timeout은 최대 30초와 남은 시간 중 작은 값이다.
 Telegram은 timeout 10초, transport retries=0, redirect 및 환경 proxy 전달 비활성이다.
 
 전용 전달 coordinator의 동작(명시적 regenerate/retry 포함)에 대해 단일 사용자 DB 전체 누적

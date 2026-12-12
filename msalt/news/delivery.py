@@ -236,7 +236,22 @@ class DeliveryLedger:
             if count >= 3:
                 raise ValueError("generation summary quota exhausted")
             self._budget(c, "summaries")
-            self._audit(c, ident, None, owner, "summary_claim")
+            return self._audit(c, ident, None, owner, "summary_claim")
+
+    def record_summary_failure(self, ident, owner, attempt, diagnostic):
+        with self._tx() as c:
+            self._fence(c, ident, owner, "generating")
+            if attempt is None:
+                self._audit(c, ident, None, owner, "summary_unavailable", error=diagnostic)
+                return
+            updated = c.execute(
+                "UPDATE news_delivery_attempts SET error=?,updated_at=? "
+                "WHERE attempt_id=? AND delivery_id=? AND owner=? "
+                "AND outcome='summary_claim' AND error IS NULL",
+                (diagnostic, self.clock(), attempt, ident, owner),
+            )
+            if updated.rowcount != 1:
+                raise ValueError("summary claim no longer current")
 
     def prepare(self, ident, owner, payload, *, empty=False):
         from msalt.news.briefing import GeneratedBriefing

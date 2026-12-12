@@ -142,6 +142,8 @@ def test_llm_mode_inserts_summary_and_sources(mock_openai_cls, mock_storage):
 
     gen = BriefingGenerator(storage=mock_storage, use_llm=True)
     text = gen.format_briefing("morning")
+    assert {call.kwargs["model"] for call in client.chat.completions.create.call_args_list} == {"gpt-4.1-mini"}
+
 
     assert "2분기 성장률 상승 전망이 우세하다. [1]" in text
     assert "주요 출처:" in text
@@ -266,3 +268,25 @@ def test_english_news_requests_korean_translation_in_same_call(mock_openai_cls, 
     assert "수치" in messages[0]["content"]
     assert "Fed holds rates" in messages[1]["content"]
     assert "4.25%" in messages[1]["content"]
+
+@pytest.mark.parametrize("budget,expected", [(None, 30.0), (17.0, 17.0), (0.0, None)])
+@patch("openai.OpenAI")
+def test_summary_timeout_respects_generation_deadline(client, mock_storage, monkeypatch, budget, expected):
+    clock = [100.0]
+    monkeypatch.setattr("msalt.news.briefing.time.monotonic", lambda: clock[0])
+
+    def reserve():
+        clock[0] += 2.0
+
+    generator = BriefingGenerator(
+        mock_storage, before_summary=reserve, deadline=None if budget is None else 102.0 + budget
+    )
+    articles = mock_storage.get_articles_since.return_value[:1]
+    if expected is None:
+        with pytest.raises(TimeoutError):
+            generator.render_articles(articles)
+        client.assert_not_called()
+    else:
+        client.return_value.chat.completions.create.return_value = _fake_openai_response("Summary [1]")
+        generator.render_articles(articles)
+        client.assert_called_once_with(max_retries=0, timeout=expected)

@@ -36,6 +36,9 @@ def generate_snapshot(*, db_path, ident, owner, slot, deadline=None, collector=N
         storage,
         use_llm=use_llm,
         before_summary=lambda: ledger.reserve_summary(ident, owner),
+        on_summary_failure=lambda attempt, diagnostic: ledger.record_summary_failure(
+            ident, owner, attempt, diagnostic
+        ),
         deadline=deadline,
     )
     articles = generator.get_articles_for_briefing(

@@ -115,7 +115,7 @@ flowchart TD
 |----------|------|
 | 프레임워크 | nanobot (Git 서브모듈) |
 | 언어 | Python 3.11+ |
-| LLM | OpenAI API (대화 모델은 nanobot 설정, 뉴스 요약 기본값은 `gpt-5-mini`) |
+| LLM | OpenAI API (대화 모델은 nanobot 설정, 뉴스 요약 기본값은 `gpt-4.1-mini`) |
 | 채널 | Telegram (python-telegram-bot) |
 | 뉴스 수집 | httpx, feedparser, Tavily / Brave, HTML 보완 수집 |
 | 데이터 저장 | SQLite |
