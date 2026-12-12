@@ -10,6 +10,7 @@ from msalt.storage import Storage
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gpt-5-mini"
+SUMMARY_TIMEOUT_SECONDS = 30.0
 MAX_ARTICLES_PER_CATEGORY = 10
 DEFAULT_WINDOW_HOURS = 36  # 저녁 브리핑이 어제 저녁부터 오늘까지를 커버
 BRIEFING_TZ = ZoneInfo("Asia/Seoul")
@@ -59,12 +60,14 @@ class BriefingGenerator:
         use_llm: bool = True,
         model: str = DEFAULT_MODEL,
         before_summary=None,
+        on_summary_failure=None,
         deadline: float | None = None,
     ):
         self.storage = storage
         self.use_llm = use_llm
         self.model = model
         self.before_summary = before_summary
+        self.on_summary_failure = on_summary_failure
         self.deadline = deadline
 
     def get_articles_for_briefing(
@@ -144,31 +147,74 @@ class BriefingGenerator:
         return _format_plain(articles)
 
     def _summarize_with_llm(self, articles: list[dict]) -> str | None:
+        attempt = self.before_summary() if self.before_summary is not None else None
+        remaining = SUMMARY_TIMEOUT_SECONDS
+        if self.deadline is not None:
+            remaining = min(remaining, self.deadline - time.monotonic())
+        if remaining <= 0:
+            raise TimeoutError("generation deadline exceeded")
         try:
-            from openai import OpenAI
+            from openai import (
+                APIConnectionError,
+                APIStatusError,
+                APITimeoutError,
+                AuthenticationError,
+                OpenAI,
+                OpenAIError,
+                PermissionDeniedError,
+                RateLimitError,
+            )
         except ImportError:
-            logger.warning("openai package not available; falling back to plain listing")
+            self._record_summary_failure(attempt, "sdk_missing")
             return None
 
-        if self.before_summary is not None:
-            self.before_summary()  # Durable quota/fence failure must not be swallowed.
-        remaining = 10.0 if self.deadline is None else min(10.0, self.deadline - time.monotonic())
-        if remaining <= 0:
-            raise TimeoutError('generation deadline exceeded')
-        user_content = _build_user_prompt(articles)
         try:
             client = OpenAI(max_retries=0, timeout=remaining)
-            resp = client.chat.completions.create(
+        except OpenAIError:
+            self._record_summary_failure(attempt, "client_configuration")
+            return None
+        except Exception:
+            self._record_summary_failure(attempt, "unexpected")
+            return None
+
+        try:
+            response = client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_content},
+                    {"role": "user", "content": _build_user_prompt(articles)},
                 ],
             )
-            return resp.choices[0].message.content.strip()
+            content = response.choices[0].message.content if response.choices else None
+            summary = (content or "").strip()
+        except APITimeoutError:
+            self._record_summary_failure(attempt, "timeout")
+        except APIConnectionError:
+            self._record_summary_failure(attempt, "connection")
+        except APIStatusError as error:
+            if isinstance(error, AuthenticationError):
+                kind = "authentication"
+            elif isinstance(error, PermissionDeniedError):
+                kind = "permission"
+            elif isinstance(error, RateLimitError):
+                kind = "rate_limit"
+            else:
+                kind = "http_error"
+            status = error.status_code
+            diagnostic = f"{kind}:{status}" if type(status) is int and 100 <= status <= 599 else kind
+            self._record_summary_failure(attempt, diagnostic)
         except Exception:
-            logger.warning("LLM summarization failed; using plain listing")
-            return None
+            self._record_summary_failure(attempt, "unexpected")
+        else:
+            if summary:
+                return summary
+            self._record_summary_failure(attempt, "empty_response")
+        return None
+
+    def _record_summary_failure(self, attempt, diagnostic):
+        logger.warning("LLM summarization failed (%s); using fallback", diagnostic)
+        if self.on_summary_failure is not None:
+            self.on_summary_failure(attempt, diagnostic)
 
 
 def _build_user_prompt(articles: list[dict]) -> str:

@@ -266,3 +266,55 @@ def test_custom_workspace_keeps_canonical_legacy_database(tmp_path):
     tool = NewsBriefingTool(tmp_path / "custom-agent-workspace")
     assert Path(tool.db_path) == database_path() == Path(MsaltConfig().db_path)
     assert not (tmp_path / "custom-agent-workspace" / "msalt.db").exists()
+
+@pytest.mark.parametrize("case,expected", [
+    ("timeout", "timeout"),
+    ("auth", "authentication:401"),
+    ("permission", "permission:403"),
+    ("rate_limit", "rate_limit:429"),
+    ("http", "http_error:503"),
+    ("network", "connection"),
+    ("empty", "empty_response"),
+    ("sdk", "sdk_missing"),
+    ("unexpected", "unexpected"),
+    ("success", None),
+])
+def test_summary_failure_is_persisted_without_raw_error(storage, monkeypatch, case, expected):
+    import sys
+    import httpx
+    import openai
+    from msalt.news.coordinator import generate_snapshot
+
+    seed(storage)
+    ledger = DeliveryLedger(storage.db_path)
+    row, _ = ledger.begin("123", "", "2026-10-09", "morning")
+    request = httpx.Request("POST", "https://example.test/private")
+    secret = "private-token-that-must-not-be-recorded"
+    client = MagicMock()
+    call = client.chat.completions.create
+    cases = {
+        "timeout": openai.APITimeoutError(request=request),
+        "network": openai.APIConnectionError(request=request),
+        "unexpected": RuntimeError(secret),
+    }
+    for name, cls, status in [
+        ("auth", openai.AuthenticationError, 401),
+        ("permission", openai.PermissionDeniedError, 403),
+        ("rate_limit", openai.RateLimitError, 429),
+        ("http", openai.InternalServerError, 503),
+    ]:
+        cases[name] = cls(secret, response=httpx.Response(status, request=request), body=None)
+    call.side_effect = cases.get(case)
+    call.return_value.choices = [MagicMock(message=MagicMock(content=" " if case == "empty" else "Summary [1]"))]
+    monkeypatch.setattr(openai, "OpenAI", lambda **kwargs: client)
+    if case == "sdk":
+        monkeypatch.setitem(sys.modules, "openai", None)
+    generate_snapshot(db_path=storage.db_path, ident=row["delivery_id"], owner=row["owner"],
+                      slot="morning", collector=MagicMock())
+
+    saved = ledger.show(row["delivery_id"])
+    assert saved["state"] == "prepared"
+    errors = [a["error"] for a in saved["attempt_log"] if a["outcome"].startswith("summary_")]
+    assert errors == [expected]
+    assert call.call_count == (0 if case == "sdk" else 1)
+    assert secret not in str(saved)
