@@ -241,6 +241,9 @@ class DeliveryLedger:
     def record_summary_failure(self, ident, owner, attempt, diagnostic):
         with self._tx() as c:
             self._fence(c, ident, owner, "generating")
+            if attempt is None:
+                self._audit(c, ident, None, owner, "summary_unavailable", error=diagnostic)
+                return
             updated = c.execute(
                 "UPDATE news_delivery_attempts SET error=?,updated_at=? "
                 "WHERE attempt_id=? AND delivery_id=? AND owner=? "

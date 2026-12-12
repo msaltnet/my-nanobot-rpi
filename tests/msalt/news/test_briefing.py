@@ -270,8 +270,15 @@ def test_english_news_requests_korean_translation_in_same_call(mock_openai_cls, 
 @pytest.mark.parametrize("budget,expected", [(None, 30.0), (17.0, 17.0), (0.0, None)])
 @patch("openai.OpenAI")
 def test_summary_timeout_respects_generation_deadline(client, mock_storage, monkeypatch, budget, expected):
-    monkeypatch.setattr("msalt.news.briefing.time.monotonic", lambda: 100.0)
-    generator = BriefingGenerator(mock_storage, deadline=None if budget is None else 100.0 + budget)
+    clock = [100.0]
+    monkeypatch.setattr("msalt.news.briefing.time.monotonic", lambda: clock[0])
+
+    def reserve():
+        clock[0] += 2.0
+
+    generator = BriefingGenerator(
+        mock_storage, before_summary=reserve, deadline=None if budget is None else 102.0 + budget
+    )
     articles = mock_storage.get_articles_since.return_value[:1]
     if expected is None:
         with pytest.raises(TimeoutError):

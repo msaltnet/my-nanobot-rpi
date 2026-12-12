@@ -281,8 +281,10 @@ def test_custom_workspace_keeps_canonical_legacy_database(tmp_path):
 ])
 def test_summary_failure_is_persisted_without_raw_error(storage, monkeypatch, case, expected):
     import sys
+
     import httpx
     import openai
+
     from msalt.news.coordinator import generate_snapshot
 
     seed(storage)
@@ -309,6 +311,8 @@ def test_summary_failure_is_persisted_without_raw_error(storage, monkeypatch, ca
     monkeypatch.setattr(openai, "OpenAI", lambda **kwargs: client)
     if case == "sdk":
         monkeypatch.setitem(sys.modules, "openai", None)
+        with sqlite3.connect(storage.db_path) as connection:
+            connection.execute("INSERT INTO news_delivery_budget VALUES ('summaries',72)")
     generate_snapshot(db_path=storage.db_path, ident=row["delivery_id"], owner=row["owner"],
                       slot="morning", collector=MagicMock())
 
@@ -316,5 +320,7 @@ def test_summary_failure_is_persisted_without_raw_error(storage, monkeypatch, ca
     assert saved["state"] == "prepared"
     errors = [a["error"] for a in saved["attempt_log"] if a["outcome"].startswith("summary_")]
     assert errors == [expected]
+    if case == "sdk":
+        assert all(a["outcome"] != "summary_claim" for a in saved["attempt_log"])
     assert call.call_count == (0 if case == "sdk" else 1)
     assert secret not in str(saved)

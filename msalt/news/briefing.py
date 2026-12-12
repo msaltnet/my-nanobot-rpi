@@ -147,12 +147,6 @@ class BriefingGenerator:
         return _format_plain(articles)
 
     def _summarize_with_llm(self, articles: list[dict]) -> str | None:
-        attempt = self.before_summary() if self.before_summary is not None else None
-        remaining = SUMMARY_TIMEOUT_SECONDS
-        if self.deadline is not None:
-            remaining = min(remaining, self.deadline - time.monotonic())
-        if remaining <= 0:
-            raise TimeoutError("generation deadline exceeded")
         try:
             from openai import (
                 APIConnectionError,
@@ -165,8 +159,15 @@ class BriefingGenerator:
                 RateLimitError,
             )
         except ImportError:
-            self._record_summary_failure(attempt, "sdk_missing")
+            self._record_summary_failure(None, "sdk_missing")
             return None
+
+        attempt = self.before_summary() if self.before_summary is not None else None
+        remaining = SUMMARY_TIMEOUT_SECONDS
+        if self.deadline is not None:
+            remaining = min(remaining, self.deadline - time.monotonic())
+        if remaining <= 0:
+            raise TimeoutError("generation deadline exceeded")
 
         try:
             client = OpenAI(max_retries=0, timeout=remaining)
