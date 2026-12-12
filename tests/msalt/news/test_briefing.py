@@ -142,6 +142,8 @@ def test_llm_mode_inserts_summary_and_sources(mock_openai_cls, mock_storage):
 
     gen = BriefingGenerator(storage=mock_storage, use_llm=True)
     text = gen.format_briefing("morning")
+    assert {call.kwargs["model"] for call in client.chat.completions.create.call_args_list} == {"gpt-4.1-mini"}
+
 
     assert "2분기 성장률 상승 전망이 우세하다. [1]" in text
     assert "주요 출처:" in text

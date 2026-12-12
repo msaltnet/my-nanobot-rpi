@@ -9,7 +9,7 @@ from msalt.storage import Storage
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "gpt-5-mini"
+DEFAULT_MODEL = "gpt-4.1-mini"
 SUMMARY_TIMEOUT_SECONDS = 30.0
 MAX_ARTICLES_PER_CATEGORY = 10
 DEFAULT_WINDOW_HOURS = 36  # 저녁 브리핑이 어제 저녁부터 오늘까지를 커버
