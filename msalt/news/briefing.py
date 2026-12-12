@@ -34,6 +34,7 @@ SYSTEM_PROMPT = (
     "영어를 포함한 외국어 기사 제목·요약은 한국어로 번역하여 요약한다. "
     "출력 문장은 한국어로 작성하고 수치·단위·고유명사의 의미를 보존한다.\n"
     "규칙:\n"
+    "- 요약 문장마다 새 줄에 작성한다.\n"
     "- 총 5문장 이내. 더 쓰지 말 것.\n"
     "- 사실만, 추측 금지.\n"
     "- 중복되는 헤드라인은 하나로 합친다.\n"
@@ -142,6 +143,8 @@ class BriefingGenerator:
         if self.use_llm:
             summary = self._summarize_with_llm(articles)
             if summary:
+                # Citations mark the end of an item even if the model skipped a newline.
+                summary = re.sub(r"(\[\d+(?:[ \t]*,[ \t]*\d+)*\])[ \t]+(?=\S)", r"\1\n", summary)
                 return summary + "\n\n" + _format_sources(articles)
             # LLM 실패 시 단순 나열로 폴백
         return _format_plain(articles)

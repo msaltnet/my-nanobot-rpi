@@ -152,6 +152,23 @@ def test_llm_mode_inserts_summary_and_sources(mock_openai_cls, mock_storage):
     assert "   원문:" not in text
 
 
+@pytest.mark.parametrize("separator", [" ", "\n"])
+@patch("openai.OpenAI")
+def test_briefing_puts_each_news_summary_on_its_own_line(client, mock_storage, separator):
+    article = mock_storage.get_articles_since.return_value[0]
+    articles = [article, dict(article, url="https://hk.com/2"), dict(article, url="https://hk.com/3")]
+    first = "금리는 3.5%로 동결됐다. [1, 2]"
+    second = "U.S. 주식이 상승했다. [3]"
+    client.return_value.chat.completions.create.return_value = _fake_openai_response(
+        first + separator + second
+    )
+
+    result = BriefingGenerator(mock_storage).render_articles(articles)
+
+    assert first + "\n" + second + "\n\n" in result.text
+    assert "  [2] https://hk.com/2\n  [3] https://hk.com/3" in result.text
+
+
 @patch("openai.OpenAI")
 def test_llm_mode_falls_back_on_error(mock_openai_cls, mock_storage):
     client = MagicMock()
