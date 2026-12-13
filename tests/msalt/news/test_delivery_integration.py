@@ -100,12 +100,14 @@ async def test_coordinator_one_collect_duplicate_no_work(storage, slot):
 
 async def test_summary_budget_reserved_before_model(storage, monkeypatch):
     from msalt.news.coordinator import generate_snapshot
+    from msalt.news.delivery import LIMITS
 
     seed(storage)
     ledger_instance = DeliveryLedger(storage.db_path)
-    row, _ = ledger_instance.begin("123", "", "2026-10-09", "morning")
-    with sqlite3.connect(storage.db_path) as c:
-        c.execute("INSERT INTO news_delivery_budget VALUES ('summaries',72)")
+    monkeypatch.setitem(LIMITS, "summaries", 1)
+    prior, _ = ledger_instance.begin("123", "", "2026-10-09", "morning")
+    ledger_instance.reserve_summary(prior["delivery_id"], prior["owner"])
+    row, _ = ledger_instance.begin("123", "", "2026-10-09", "evening")
     calls = []
     monkeypatch.setattr("openai.OpenAI", lambda **kwargs: calls.append(kwargs))
     with pytest.raises(ValueError, match="quota"):
@@ -127,8 +129,11 @@ async def test_tool_missing_runtime_or_scope_performs_no_work(tmp_path, monkeypa
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize("slot", ["morning", "afternoon", "evening"])
-async def test_installed_tool_real_loop_claim_suppresses_copy(tmp_path, monkeypatch, slot):
+@pytest.mark.parametrize(
+    ("slot", "quota_blocked"),
+    [("morning", False), ("afternoon", False), ("evening", False), ("evening", True)],
+)
+async def test_installed_tool_real_loop_claim_suppresses_copy(tmp_path, monkeypatch, caplog, slot, quota_blocked):
     from importlib.metadata import entry_points
 
     from nanobot.agent.loop import AgentLoop
@@ -138,6 +143,7 @@ async def test_installed_tool_real_loop_claim_suppresses_copy(tmp_path, monkeypa
 
     from msalt.news import reply_tool
     from msalt.news.coordinator import generate_snapshot
+    from msalt.news.delivery import LIMITS
 
     eps = list(entry_points(group="nanobot.tools", name="news_briefing"))
     assert len(eps) == 1
@@ -148,6 +154,9 @@ async def test_installed_tool_real_loop_claim_suppresses_copy(tmp_path, monkeypa
     s = Storage(str(tmp_path / "msalt.db"))
     s.initialize()
     seed(s)
+    if quota_blocked:
+        monkeypatch.setitem(LIMITS, "generations", 1)
+        DeliveryLedger(s.db_path).begin("123", "7", "2026-10-09", "morning")
     collections, posts = [], []
 
     class Collector:
@@ -208,7 +217,13 @@ async def test_installed_tool_real_loop_claim_suppresses_copy(tmp_path, monkeypa
         )
         is None
     )
-    assert collections == [1] and len(posts) == 1 and len(requests) == 1 and sent == []
+    assert len(requests) == 1 and sent == []
+    if quota_blocked:
+        assert collections == posts == []
+        assert len(DeliveryLedger(s.db_path).list()) == 1
+        assert "News briefing blocked by rolling seven-day quota: generations" in caplog.text
+        return
+    assert collections == [1] and len(posts) == 1
     assert posts[0]["message_thread_id"] == 7
     assert DeliveryLedger(s.db_path).list()[0]["state"] == "sent"
 

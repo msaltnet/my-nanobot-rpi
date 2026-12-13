@@ -42,33 +42,28 @@ def prepared(ledger, text="one", urls=()):
     return row["delivery_id"]
 
 
-@pytest.mark.parametrize(
-    "name,limit",
-    [("generations", 24), ("deliveries", 25), ("parts", 100), ("summaries", 72), ("posts", 300)],
-)
-def test_every_quota_atomic_race_and_restart(ledger, name, limit):
+@pytest.mark.parametrize("name", ["generations", "deliveries"])
+def test_shared_quota_atomic_race_and_restart(ledger, name, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
-    with sqlite3.connect(ledger.db_path) as c:
-        c.execute("INSERT INTO news_delivery_budget VALUES (?,?)", (name, limit - 1))
+    from msalt.news.delivery import LIMITS
 
-    def contender(_):
+    monkeypatch.setitem(LIMITS, name, 2)
+    ledger.begin("123", "", "2026-10-08", "morning")
+
+    def contender(day):
         other = DeliveryLedger(ledger.db_path)
         try:
-            with other._tx() as c:
-                other._budget(c, name)
-            return True
-        except ValueError:
+            _, owned = other.begin("123", "", day, "morning")
+            return owned
+        except ValueError as exc:
+            assert str(exc) == f"{name} quota exhausted"
             return False
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        assert sorted(pool.map(contender, range(2))) == [False, True]
-    with sqlite3.connect(ledger.db_path) as c:
-        assert (
-            c.execute("SELECT used FROM news_delivery_budget WHERE name=?", (name,)).fetchone()[0]
-            == limit
-        )
-    assert contender(0) is False
+        assert sorted(pool.map(contender, ["2026-10-09", "2026-10-10"])) == [False, True]
+    assert not contender("2026-10-11")
+    assert len(ledger.list()) == 2
 
 
 @pytest.mark.parametrize(

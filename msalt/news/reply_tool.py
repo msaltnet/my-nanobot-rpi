@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -13,8 +14,12 @@ from nanobot.agent.tools.schema import StringSchema, tool_parameters_schema
 from msalt.config import MsaltConfig
 from msalt.news.briefing import BRIEFING_LABELS
 from msalt.news.coordinator import NewsDeliveryCoordinator, bounded_generation
+from msalt.news.delivery import DeliveryQuotaExceeded
 from msalt.news.sender import BotAPI
 from msalt.storage import Storage
+
+
+logger = logging.getLogger(__name__)
 
 
 def telegram_settings():
@@ -127,10 +132,13 @@ class NewsBriefingTool(Tool):
             service = NewsDeliveryCoordinator(
                 db_path, post=self.post or BotAPI(token), generation=self.generation
             )
-            return json.dumps(
-                await service.run(
-                    request.chat_id, str(thread) if thread is not None else "", time_of_day
-                )
+            result = await service.run(
+                request.chat_id, str(thread) if thread is not None else "", time_of_day
             )
+        except DeliveryQuotaExceeded as exc:
+            result = {"status": "quota_exhausted", "delivery_id": None, "budget": exc.name}
         except Exception:
             return json.dumps({"status": "unavailable", "delivery_id": None})
+        if result["status"] == "quota_exhausted":
+            logger.warning("News briefing blocked by rolling seven-day quota: %s", result["budget"])
+        return json.dumps(result)
